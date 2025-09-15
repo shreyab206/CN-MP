@@ -1,0 +1,217 @@
+<!doctype html>
+<html>
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Client-Server vs Peer-to-Peer (Node.js Demo)</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+	<style>
+		:root { --bg:#fff1f2; --bg-start:#fff1f2; --bg-end:#ffe4e6; --panel:#ffffff; --text:#0f172a; --muted:#475569; --accent:#ec4899; --accent2:#db2777; --accent3:#f472b6; --danger:#ef4444; }
+		* { box-sizing: border-box; }
+		body { margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: linear-gradient(180deg, var(--bg-start), var(--bg-end)); color:var(--text); }
+		h1 { font-size: 24px; margin: 16px 0; }
+		h2 { font-size: 18px; margin: 0 0 8px 0; }
+		.container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+		.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+		.card { background: var(--panel); border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; }
+		.small { font-size: 13px; color: var(--muted); }
+		.row { display:flex; gap:8px; margin: 8px 0; }
+		input[type="text"], input[type="number"], textarea { width:100%; background:#ffffff; border:1px solid #cbd5e1; color:var(--text); padding:8px 10px; border-radius:8px; }
+		button { background:#f1f5f9; border:1px solid #cbd5e1; color:var(--text); border-radius:8px; padding:8px 12px; cursor:pointer; }
+		button.primary { background:#dcfce7; border-color:#86efac; }
+		button.danger { background:#fee2e2; border-color:#fecaca; }
+		.log { background:#ffffff; border:1px solid #e5e7eb; border-radius:8px; height:180px; padding:8px; overflow:auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; color: var(--text); }
+		.badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; }
+		.badge.server { background:#fecdd3; border:1px solid #fb7185; color:#9f1239; }
+		.badge.peer { background:#fce7f3; border:1px solid var(--accent); color:#831843; }
+		ul { padding-left: 16px; }
+		footer { margin-top: 16px; font-size:12px; color:var(--muted); }
+		
+		/* Communication Flow Visualization */
+		.flow-diagram { margin: 16px 0; padding: 12px; background: #fff7fb; border-radius: 8px; border: 1px solid #fde2e9; }
+		.flow-step { display: flex; align-items: center; margin: 8px 0; font-size: 12px; }
+		.flow-arrow { margin: 0 8px; color: var(--accent2); animation: pulse 2s infinite; }
+		.flow-node { padding: 4px 8px; border-radius: 4px; font-weight: 600; }
+		.flow-node.client { background: #f5d0fe; color: #0f172a; }
+		.flow-node.server { background: #fecdd3; color: #0f172a; }
+		.flow-node.peer { background: #fbcfe8; color: #0f172a; }
+		.flow-node.sender { background: #fda4af; color: #0f172a; }
+		.flow-node.others { background: #f9a8d4; color: #0f172a; }
+		
+		/* Status Indicators */
+		.status-bar { display: flex; gap: 8px; margin: 8px 0; align-items: center; }
+		.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+		.status-dot.connected { background: var(--accent); animation: pulse 1s infinite; }
+		.status-dot.disconnected { background: var(--danger); }
+		.status-text { font-size: 12px; color: var(--muted); }
+		
+		/* Network Activity */
+		.network-activity { position: relative; height: 20px; background: #ffffff; border-radius: 4px; overflow: hidden; margin: 8px 0; border:1px solid #e5e7eb; }
+		.network-bar { position: absolute; height: 100%; background: linear-gradient(90deg, transparent, var(--accent), transparent); width: 30px; animation: slide 1s linear infinite; }
+		
+		/* Message Animation */
+		.message-sent { animation: slideInRight 0.3s ease-out; }
+		.message-received { animation: slideInLeft 0.3s ease-out; }
+		
+		/* Keyframes */
+		@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+		@keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(400px); } }
+		@keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+		@keyframes slideInLeft { from { transform: translateX(-100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+		
+		/* Connection Info */
+		.connection-info { font-size: 11px; color: var(--muted); margin: 8px 0; padding: 8px; background: #ffffff; border:1px solid #e5e7eb; border-radius: 4px; }
+		
+		/* Peer Network Grid */
+		.peer-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
+		.peer-node { background: #ffffff; border: 1px solid #fde2e9; border-radius: 6px; padding: 8px; text-align: center; font-size: 11px; }
+		.peer-node.active { border-color: var(--accent); background: #fce7f3; }
+		.peer-node.current { border-color: #db2777; background: #fbcfe8; }
+		.peer-ip { font-weight: 600; color: var(--accent2); }
+		.peer-name { color: var(--text); margin: 4px 0; }
+		.peer-status { font-size: 10px; color: var(--muted); }
+
+		/* P2P Diagram */
+		.diagram { margin: 12px 0; background:#fff7fb; border:1px solid #fde2e9; border-radius:8px; height:220px; position:relative; }
+		.diagram svg { width:100%; height:100%; display:block; }
+		.diagram .node { filter: drop-shadow(0 0 2px rgba(0,0,0,0.4)); }
+		.diagram .node.current { stroke:#dc2626; stroke-width:2; }
+		.diagram .node.online { fill:#f9a8d4; }
+		.diagram .node.offline { fill:#f5d0fe; }
+		.diagram .label { font-size:10px; fill:var(--text); text-anchor:middle; }
+		.diagram .link { stroke:#fde2e9; stroke-width:1; }
+		.diagram .link.active { stroke:var(--accent); stroke-width:2; }
+		.diagram .packet { fill:var(--accent); }
+		.diagram .node.server { fill:#fda4af; }
+	</style>
+</head>
+<body>
+	<div class="container">
+		<h1>Client-Server vs Peer-to-Peer</h1>
+		<p class="small">This page demonstrates the difference using a server-relayed broadcast (client-server) and a direct WebRTC data channel (peer-to-peer). Both use the same Node.js server: Socket.IO relays broadcast; Socket.IO also helps peers find each other and exchange WebRTC signaling.</p>
+
+		<div class="grid">
+			<div class="card">
+				<h2>Broadcast (Client-Server) <span class="badge server">Server relays to others</span></h2>
+				
+				<div class="status-bar">
+					<div id="bcStatusDot" class="status-dot"></div>
+					<span id="bcStatusText" class="status-text">Connecting...</span>
+				</div>
+				
+				<div class="flow-diagram">
+					<div class="flow-step">
+						<span class="flow-node sender">Sender Client</span>
+						<span class="flow-arrow">→</span>
+						<span class="flow-node server">Server</span>
+						<span class="flow-arrow">→</span>
+						<span class="flow-node others">Other Clients</span>
+					</div>
+					<div class="flow-step" style="font-size: 10px; color: var(--muted);">
+						<span>Message goes to server, then to all other clients (not back to sender)</span>
+					</div>
+				</div>
+				
+				<div class="network-activity">
+					<div id="bcNetworkBar" class="network-bar" style="display: none;"></div>
+				</div>
+
+				<!-- Client-Server Diagram -->
+				<div id="csDiagram" class="diagram" aria-label="Client-Server diagram"></div>
+				
+				<div class="row">
+					<input id="bcInput" type="text" placeholder="Type a broadcast message..." />
+					<button id="bcSend" class="primary">Broadcast</button>
+				</div>
+				<div id="bcLog" class="log" aria-live="polite"></div>
+				<div id="bcConnectionInfo" class="connection-info">Socket.IO connection status will appear here</div>
+				<p class="small">Open this page in multiple tabs. Messages go client → server → other clients.</p>
+			</div>
+
+			<div class="card">
+				<h2>Peer-to-Peer Network <span class="badge peer">Direct between computers</span></h2>
+				
+				<div class="status-bar">
+					<div id="p2pStatusDot" class="status-dot"></div>
+					<span id="p2pStatusText" class="status-text">Not connected</span>
+				</div>
+				
+				<div class="flow-diagram">
+					<div class="flow-step">
+						<span class="flow-node peer">Computer A (192.168.1.10)</span>
+						<span class="flow-arrow">→</span>
+						<span class="flow-node peer">Computer B (192.168.1.11)</span>
+					</div>
+					<div class="flow-step" style="font-size: 10px; color: var(--muted);">
+						<span>Direct communication using IP addresses - no central server for data</span>
+					</div>
+				</div>
+				
+				<div class="peer-grid" id="peerGrid">
+					<div class="peer-node" data-ip="192.168.1.10">
+						<div class="peer-ip">192.168.1.10</div>
+						<div class="peer-name">PC-1</div>
+						<div class="peer-status">Offline</div>
+					</div>
+					<div class="peer-node" data-ip="192.168.1.11">
+						<div class="peer-ip">192.168.1.11</div>
+						<div class="peer-name">PC-2</div>
+						<div class="peer-status">Offline</div>
+					</div>
+					<div class="peer-node" data-ip="192.168.1.12">
+						<div class="peer-ip">192.168.1.12</div>
+						<div class="peer-name">PC-3</div>
+						<div class="peer-status">Offline</div>
+					</div>
+					<div class="peer-node" data-ip="192.168.1.13">
+						<div class="peer-ip">192.168.1.13</div>
+						<div class="peer-name">PC-4</div>
+						<div class="peer-status">Offline</div>
+					</div>
+					<div class="peer-node" data-ip="192.168.1.14">
+						<div class="peer-ip">192.168.1.14</div>
+						<div class="peer-name">PC-5</div>
+						<div class="peer-status">Offline</div>
+					</div>
+				</div>
+				
+				<!-- P2P Diagram -->
+				<div id="p2pDiagram" class="diagram" aria-label="Peer-to-Peer network diagram"></div>
+				
+				<div class="network-activity">
+					<div id="p2pNetworkBar" class="network-bar" style="display: none;"></div>
+				</div>
+				
+				<div class="row">
+					<select id="targetPeer" style="background:#ff81be; border:1px solid #223047; color:var(--text); padding:8px 10px; border-radius:8px;">
+						<option value="">Select target computer...</option>
+						<option value="192.168.1.10">PC-1 (192.168.1.10)</option>
+						<option value="192.168.1.11">PC-2 (192.168.1.11)</option>
+						<option value="192.168.1.12">PC-3 (192.168.1.12)</option>
+						<option value="192.168.1.13">PC-4 (192.168.1.13)</option>
+						<option value="192.168.1.14">PC-5 (192.168.1.14)</option>
+					</select>
+				</div>
+				<div class="row">
+					<input id="p2pInput" type="text" placeholder="Type a message to send to selected PC..." />
+					<button id="p2pSend" class="primary">Send to PC</button>
+				</div>
+				<div id="p2pLog" class="log" aria-live="polite"></div>
+				<div id="p2pConnectionInfo" class="connection-info">Select your computer and target PC to simulate P2P communication</div>
+				<ul class="small">
+					<li><strong>Direct Communication</strong>: Messages sent directly to specific IP addresses.</li>
+					<li><strong>No Central Server</strong>: Data flows directly between computers.</li>
+					<li>Select your computer and target PC to simulate peer-to-peer messaging.</li>
+				</ul>
+			</div>
+		</div>
+
+		<footer>Node.js + Express + Socket.IO + WebRTC data channels</footer>
+	</div>
+
+	<script src="/socket.io/socket.io.js"></script>
+	<script src="client.js"></script>
+</body>
+</html>
